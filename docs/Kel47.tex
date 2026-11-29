@@ -1,0 +1,568 @@
+\documentclass[12pt,a4paper]{report}
+
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[indonesian]{babel}
+\usepackage{geometry}
+\geometry{margin=3cm}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tocbibind}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{xcolor}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\lstset{
+    language=Go,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    frame=single,
+    breaklines=true,
+    showstringspaces=false
+}
+
+\newcommand{\figimg}[3]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#2\textwidth]{images/#1}
+    \caption{#3}
+  \end{figure}}
+
+\newcommand{\placeholder}[2]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#1\textwidth]{placeholder.png}
+    \caption{#2}
+  \end{figure}}
+
+% ================================================
+
+\begin{document}
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ================= HALAMAN 1: JUDUL ==============
+\thispagestyle{empty}
+
+\begin{center}
+{\LARGE\bfseries Laporan Tugas Besar 2\par}
+\vspace{0.8cm}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.6\textwidth]{images/FotoKelompok.png}
+    \label{fig:foto-kelompok}
+\end{figure}
+
+\textbf{Kelompok 47 (IF3170\_G47\_Kel47)}\\[0.2cm]
+Nama Anggota 1 --- NIM\\
+Nama Anggota 2 --- NIM\\
+Nama Anggota 3 --- NIM\\[0.8cm]
+
+IF2123 Aljabar Linier dan Geometri\\[0.3cm]
+EigenTsar: Sistem Keamanan Biometrik dengan Pengenalan Wajah dan\\
+Pembaruan Dataset Dinamis Berbasis PCA-SVD\\[0.8cm]
+
+Semester I Tahun 2026/2027\\[1.5cm]
+
+Laboratorium Ilmu dan Rekayasa Komputasi\\
+Program Studi Teknik Informatika\\
+Sekolah Teknik Elektro dan Informatika\\
+Institut Teknologi Bandung
+\end{center}
+
+\addcontentsline{toc}{chapter}{Laporan Tugas Besar 2}
+
+\clearpage
+
+% ================= HALAMAN 2: DAFTAR ISI =========
+\tableofcontents
+\clearpage
+
+% ================== BAB 1 ========================
+\chapter{Pendahuluan}
+
+\section{Deskripsi Persoalan}
+
+Pada Tugas Besar 2 ini, kami mengembangkan sebuah aplikasi web untuk
+pengenalan wajah menggunakan metode \textit{Eigenfaces}. Dataset yang digunakan
+adalah \textit{Georgia Tech Face Database} versi \textit{cropped} yang memuat
+50 subjek dengan 15 citra per subjek, dibagi menjadi 11 citra \textit{train}
+per subjek (550 citra) dan 2 citra \textit{validation} per subjek (100 citra),
+sedangkan 2 citra \textit{test} per subjek disimpan oleh asisten.
+
+Aplikasi mampu menampilkan daftar subjek beserta citranya, membentuk ruang
+eigenfaces menggunakan \textit{Principal Component Analysis} (PCA) melalui
+\textit{Singular Value Decomposition} (SVD), mengenali wajah dari citra yang
+diunggah pengguna berdasarkan jarak Euclidean di ruang tersebut, serta
+menambahkan citra atau subjek baru yang kemudian memperbarui model secara
+otomatis tanpa memulai ulang server.
+
+\section{Tujuan}
+
+Tujuan pembuatan program adalah menerapkan konsep nilai dan vektor eigen,
+SVD, perubahan basis, dan proyeksi vektor untuk menyelesaikan persoalan
+pengenalan wajah. Seluruh perhitungan eigen, SVD, PCA, mean face,
+\textit{mean-centering}, pembentukan eigenfaces, proyeksi, jarak, dan penentuan
+hasil pengenalan diimplementasikan sendiri tanpa pustaka PCA/SVD siap pakai.
+
+% ================== BAB 2 ========================
+\chapter{Dasar Teori}
+
+\section{Nilai Eigen dan Vektor Eigen}
+
+Untuk matriks persegi $B$, vektor tak nol $\mathbf{v}$ disebut vektor eigen
+apabila
+\begin{equation}
+  B\mathbf{v} = \lambda \mathbf{v},
+\end{equation}
+dengan $\lambda$ adalah nilai eigen. Secara geometris, transformasi $B$ hanya
+meregangkan atau memampatkan (dan mungkin membalik) $\mathbf{v}$ tanpa mengubah
+garis arahnya. Nilai eigen dicari dari akar persamaan karakteristik
+$\det(B-\lambda I)=0$, kemudian vektor eigen diperoleh dari ruang null
+$(B-\lambda I)\mathbf{v}=\mathbf{0}$. Untuk matriks berukuran besar, nilai dan
+vektor eigen dihitung secara iteratif. Pada matriks simetris riil, vektor eigen
+dapat dipilih ortonormal, sehingga $Q^{T}BQ=\Lambda$ dengan $Q^{T}Q=I$.
+
+\subsection{Metode Rotasi Jacobi}
+
+Metode rotasi Jacobi mendiagonalkan matriks simetris $B$ secara iteratif:
+\begin{enumerate}
+  \item Inisialisasi $D=B$ dan $Q=I$.
+  \item Pilih pasangan indeks $p\neq q$ dengan elemen luar diagonal $D_{pq}$
+        yang belum cukup kecil.
+  \item Hitung $\theta=\dfrac{D_{qq}-D_{pp}}{2D_{pq}}$,
+        $t=\dfrac{\operatorname{sgn}(\theta)}{|\theta|+\sqrt{\theta^2+1}}$,
+        $c=\dfrac{1}{\sqrt{t^2+1}}$, dan $s=tc$.
+  \item Bentuk matriks rotasi $J$ (identitas kecuali blok $p,q$), lalu
+        perbarui $D\leftarrow J^{T}DJ$ dan $Q\leftarrow QJ$.
+  \item Ulangi hingga norma elemen luar diagonal cukup kecil terhadap
+        $\lVert B\rVert_F$ atau batas iterasi tercapai.
+\end{enumerate}
+Diagonal akhir $D$ memberikan nilai eigen dan kolom $Q$ memberikan vektor eigen
+yang bersesuaian.
+
+\section{Singular Value Decomposition (SVD)}
+
+SVD memfaktorkan matriks $A\in\mathbb{R}^{d\times N}$ menjadi
+\begin{equation}
+  A = U\Sigma V^{T},
+\end{equation}
+dengan kolom $U$ dan $V$ ortonormal dan diagonal $\Sigma$ berisi nilai singular
+tak negatif terurut menurun. Bentuk ringkasnya adalah
+$A=U_r\Sigma_rV_r^{T}$ dengan $r=\operatorname{rank}(A)$. Hubungan dengan
+dekomposisi eigen:
+\begin{equation}
+  A^{T}A = V\Sigma^{2}V^{T}, \qquad AA^{T}=U\Sigma^{2}U^{T}.
+\end{equation}
+Pada citra umumnya $d\gg N$, sehingga membentuk $AA^{T}$ berukuran $d\times d$
+mahal. Sebagai gantinya dibentuk matriks Gram $G=A^{T}A\in\mathbb{R}^{N\times N}$.
+Setelah memperoleh pasangan $(\gamma_i,\mathbf{v}_i)$ dari
+$G\mathbf{v}_i=\gamma_i\mathbf{v}_i$, nilai singular dan vektor singular kiri
+dihitung sebagai
+\begin{equation}
+  \sigma_i=\sqrt{\gamma_i}, \qquad \mathbf{u}_i=\frac{1}{\sigma_i}A\mathbf{v}_i .
+\end{equation}
+
+\section{Principal Component Analysis (PCA)}
+
+PCA mencari arah ortogonal yang menangkap variansi terbesar dari data yang
+telah dipusatkan. Dengan $A$ matriks data terpusat, matriks kovarians adalah
+$C=\frac{1}{N}AA^{T}=U\left(\frac{\Sigma^{2}}{N}\right)U^{T}$, sehingga kolom
+$U$ adalah arah komponen utama dan variansi pada arah ke-$i$ adalah
+$\lambda_i=\sigma_i^{2}/N$. Karena $\sum_i\mathbf{a}_i=\mathbf{0}$, kolom $A$
+bergantung linear sehingga $1\le k\le r\le\min(d,N-1)$. Proporsi variansi yang
+dipertahankan oleh $k$ komponen pertama adalah
+\begin{equation}
+  \eta(k)=\frac{\sum_{i=1}^{k}\sigma_i^{2}}{\sum_{i=1}^{r}\sigma_i^{2}} .
+\end{equation}
+Nilai ini adalah variansi yang dipertahankan, bukan akurasi pengenalan.
+
+\section{Eigenfaces}
+
+\subsection{Persiapan Data Citra}
+Citra RGB diubah menjadi \textit{grayscale} dengan
+\begin{equation}
+  I = 0.299R + 0.587G + 0.114B,
+\end{equation}
+diseragamkan ukurannya menjadi $h\times w$, diskalakan ke $[0,1]$, lalu
+divektorisasi dengan menyusun kolom-kolom matriks citra secara berurutan
+menjadi vektor $\mathbf{x}\in\mathbb{R}^{d}$, $d=hw$. Seluruh citra training
+disusun menjadi $X=[\mathbf{x}_1\ \cdots\ \mathbf{x}_N]$.
+
+\placeholder{0.9}{Citra RGB, hasil konversi \textit{grayscale}, dan hasil penyeragaman ukuran.}
+
+\subsection{Mean-Centering}
+Citra rata-rata dan citra terpusat dihitung dari data training saja:
+\begin{equation}
+  \boldsymbol{\mu}=\frac{1}{N}\sum_{i=1}^{N}\mathbf{x}_i,
+  \qquad
+  \mathbf{a}_i=\mathbf{x}_i-\boldsymbol{\mu},
+  \qquad
+  A=[\mathbf{a}_1\ \cdots\ \mathbf{a}_N].
+\end{equation}
+
+\subsection{Pembentukan Basis dan Proyeksi}
+Dari SVD $A=U\Sigma V^{T}$, diambil $k$ kolom pertama
+$U_k=[\mathbf{u}_1\ \cdots\ \mathbf{u}_k]$. Setiap kolom $\mathbf{u}_i$ dibentuk
+kembali menjadi citra $h\times w$ yang disebut eigenface. Citra training
+diproyeksikan menjadi
+\begin{equation}
+  Z = U_k^{T}A, \qquad \mathbf{c}_i = U_k^{T}(\mathbf{x}_i-\boldsymbol{\mu}),
+\end{equation}
+dan citra kueri $\mathbf{x}_q$ diproyeksikan dengan $\boldsymbol{\mu}$ dan $U_k$
+yang sama:
+\begin{equation}
+  \mathbf{c}_q = U_k^{T}(\mathbf{x}_q-\boldsymbol{\mu}).
+\end{equation}
+Untuk keperluan tampilan, elemen eigenface yang dapat bernilai negatif
+dinormalisasi \textit{min--max} pada salinan visualisasi saja; basis
+perhitungan tidak diubah.
+
+\section{Pencocokan Wajah dengan Jarak Euclidean}
+
+Jarak kueri ke citra training ke-$i$ adalah
+\begin{equation}
+  d_i=\lVert\mathbf{c}_q-\mathbf{c}_i\rVert_2
+     =\sqrt{\sum_{j=1}^{k}(c_{qj}-c_{ij})^{2}},
+\end{equation}
+dan identitas prediksi adalah label citra dengan $d_i$ terkecil (1-NN).
+Akurasi pada data validation adalah jumlah prediksi benar dibagi jumlah citra
+validation.
+
+\section{Pembaruan Model}
+
+Jika $m$ citra baru ditambahkan, rata-rata baru adalah rata-rata seluruh
+$N+m$ citra. Matriks data terpusat, SVD, basis, dan seluruh proyeksi dihitung
+ulang. Proyeksi lama tidak boleh digabung dengan model baru karena rata-rata
+dan basisnya berbeda.
+
+\section{Penolakan Wajah Tidak Dikenal (Bonus)}
+
+Dengan ambang $\tau$ dan jarak terdekat $d_{\min}$, keputusan pengenalan adalah
+\begin{equation}
+  \text{status}=\begin{cases}
+  \text{dikenal} & d_{\min}\le\tau\\
+  \text{tidak dikenal} & d_{\min}>\tau.
+  \end{cases}
+\end{equation}
+
+% ================== BAB 3 ========================
+\chapter{Desain dan Implementasi}
+
+\section{Arsitektur Aplikasi dan Teknologi}
+
+Aplikasi menggunakan arsitektur \textit{client--server}. Backend ditulis dengan
+Go (hanya pustaka standar, tanpa dependensi eksternal) dan menyediakan REST API
+berformat JSON. Frontend ditulis dengan React, TypeScript, dan Vite, dan
+mengakses API melalui proksi \texttt{/api}. Model disimpan sebagai berkas
+\texttt{models/model.gob} dan dimuat kembali saat \textit{start} apabila versi,
+$k$, dan sidik jari dataset cocok.
+
+\figimg{arsitektur_aplikasi.png}{0.9}{Diagram arsitektur dan alur pemrosesan aplikasi.}
+
+\section{Struktur Program dan Modul Penting}
+
+\begin{itemize}
+  \item \texttt{core/matrix}: operasi matriks dasar (\texttt{New}, \texttt{Mul}, \texttt{Transpose}, \texttt{Validate}).
+  \item \texttt{core/svd}: SVD melalui matriks Gram dan eigen-solver Jacobi siklik buatan sendiri.
+  \item \texttt{core/pca}: mean, \textit{mean-centering}, \texttt{Fit}, \texttt{Project}, \texttt{VarianceRetained}.
+  \item \texttt{image/*}: pembacaan PNG/JPEG, praproses (\textit{grayscale}, \textit{resize}, skala $[0,1]$), vektorisasi.
+  \item \texttt{storage/dataset}, \texttt{storage/model}: pembacaan dataset dan penyimpanan artefak model.
+  \item \texttt{model/builder}, \texttt{model/projection}, \texttt{model/recognition}: pembentukan model, proyeksi, dan pencocokan 1-NN.
+  \item \texttt{model/updater}: pengelola model (pembangunan ulang dan penukaran model secara atomik).
+  \item \texttt{api}: \textit{routing} dan \textit{handler} HTTP.
+  \item \texttt{src/frontend}: halaman \textit{Dataset}, \textit{Gallery}, \textit{Recognition}, dan \textit{Eigenfaces}.
+\end{itemize}
+
+\section{Alur Prapemrosesan Citra, Pembentukan Model, dan Pengenalan}
+
+\subsection{Prapemrosesan}
+Citra dibaca (PNG/JPEG), dikonversi ke \textit{grayscale} dengan bobot
+$0{,}299/0{,}587/0{,}114$, diubah ukurannya menjadi $64\times80$ dengan rata-rata
+area (rasio aspek tidak dipertahankan), diskalakan ke $[0,1]$, dan divektorisasi
+per kolom sehingga $d=5120$. Prapemrosesan yang sama dipakai untuk citra
+training, validation, dan kueri.
+
+\begin{lstlisting}
+func Vectorize(g *preprocessing.Gray) []float64 {
+	v := make([]float64, g.W*g.H)
+	for x := 0; x < g.W; x++ {
+		for y := 0; y < g.H; y++ {
+			v[x*g.H+y] = g.Pix[y*g.W+x]
+		}
+	}
+	return v
+}
+\end{lstlisting}
+
+\subsection{Mean-Centering dan PCA}
+\begin{lstlisting}
+mean := make([]float64, x.Rows)
+for i := 0; i < x.Rows; i++ {
+	sum := 0.0
+	for _, v := range x.Row(i) { sum += v }
+	mean[i] = sum / float64(x.Cols)
+}
+// A = X - mean (per piksel), lalu svd.Decompose(a, k)
+\end{lstlisting}
+
+\subsection{SVD melalui Matriks Gram dan Jacobi}
+Matriks Gram $G=A^{T}A$ ($550\times550$) dibentuk, nilai/vektor eigennya
+dihitung dengan rotasi Jacobi siklik hingga norma off-diagonal
+$\le10^{-13}\lVert G\rVert_F$ (maksimum 100 \textit{sweep}; jika tidak konvergen
+dikembalikan galat). Nilai eigen diurutkan menurun, komponen dengan
+$\gamma\le10^{-10}\gamma_{\max}$ dianggap bukan rank, nilai eigen negatif besar
+ditolak sebagai indikasi galat numerik, dan $U=AV\Sigma^{-1}$.
+
+\begin{lstlisting}
+theta := (d[r*n+r] - d[p*n+p]) / (2 * apq)
+t := 1 / (math.Abs(theta) + math.Sqrt(theta*theta+1))
+if theta < 0 { t = -t }
+c := 1 / math.Sqrt(t*t+1)
+s := t * c
+\end{lstlisting}
+
+\subsection{Pemilihan $k$ dan Penanganan Galat}
+Nilai $k$ diatur lewat \textit{flag} \texttt{-k} (bawaan 50) atau antarmuka.
+Syarat $1\le k\le\text{rank}\le N-1$; jika dilanggar, server mengembalikan
+pesan galat informatif. Jika seluruh citra identik, dikembalikan pesan bahwa
+tidak ada variansi positif.
+
+\subsection{Proyeksi dan Pengenalan}
+\begin{lstlisting}
+func Project(mean []float64, basis *matrix.Matrix, x []float64) ([]float64, error) {
+	c := make([]float64, basis.Cols)
+	for i := 0; i < basis.Rows; i++ {
+		y := x[i] - mean[i]
+		for j, u := range basis.Row(i) { c[j] += u * y }
+	}
+	return c, nil
+}
+\end{lstlisting}
+Pengenalan membandingkan proyeksi kueri dengan setiap proyeksi training dan
+memilih jarak Euclidean terkecil. \textbf{Aturan \textit{tie-break}}: citra
+training diurutkan menurut \texttt{split/subjek/berkas}; yang pertama menang
+jika jarak persis sama. Keluaran: subjek, citra pembanding, jarak, status
+dikenal, ambang, $k$, dan waktu (ms). Citra kueri tidak pernah ditambahkan
+ke data training.
+
+\subsection{Endpoint API}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{p{5.2cm}p{8.5cm}}
+    \hline
+    \textbf{Endpoint} & \textbf{Fungsi}\\
+    \hline
+    \texttt{GET /api/subjects} & daftar subjek beserta citra\\
+    \texttt{POST /api/recognize} & pengenalan citra (PNG/JPEG, $\le$ 8 MB), ambang opsional\\
+    \texttt{POST /api/dataset/images} & tambah citra ke subjek lama/baru, model dibangun ulang\\
+    \texttt{POST /api/model/rebuild} & bangun ulang model dengan $k$ tertentu\\
+    \texttt{GET /api/model/status} & status model ($k$, rank, variansi, galat)\\
+    \texttt{GET /api/model/eigenfaces} & mean face dan eigenfaces beserta nilai singular\\
+    \texttt{GET /api/evaluate} & akurasi validation dan waktu rata-rata per kueri\\
+    \hline
+  \end{tabular}
+  \caption{Endpoint backend. Semua galat berbentuk \texttt{\{"error": "..."\}}.}
+\end{table}
+
+\section{Pembaruan Model ketika Citra atau Subjek Ditambahkan}
+
+Pada \texttt{POST /api/dataset/images}, \texttt{updater.AddImage} memvalidasi
+citra, menyimpannya ke dataset, lalu membangun ulang seluruh model (mean,
+basis, nilai singular, proyeksi) dan menukarnya secara atomik. Jika
+pembangunan gagal, berkas yang baru ditambahkan dihapus dan model lama tetap
+dipakai. Selama pembangunan, \texttt{status} menampilkan
+\texttt{building:true}, dan pengenalan berikutnya memakai model terbaru.
+
+\begin{lstlisting}
+e, err := m.Store.Add(subject, ext, data)
+if err != nil { return e, err }
+if err := m.rebuildLocked(0); err != nil {
+	m.Store.Remove(e) // rollback
+	return e, err
+}
+\end{lstlisting}
+
+\section{Implementasi Fitur Bonus}
+
+\subsection{Galeri Eigenfaces}
+Halaman \textit{Eigenfaces} menampilkan mean face dan eigenface teratas
+berdasarkan nilai singular terbesar, lengkap dengan nomor komponen dan nilai
+singular. Normalisasi tampilan hanya dilakukan pada salinan PNG; halaman
+diperbarui setelah setiap pembangunan ulang model.
+
+\figimg{eigenfaces.png}{0.9}{Halaman galeri mean face dan eigenfaces.}
+
+\subsection{Threshold untuk Unknown Face}
+Parameter \texttt{threshold} pada \texttt{/api/recognize} bersifat opsional;
+nilai $0$ (bawaan) menonaktifkannya. Jika $d_{\min}>\tau$, keluaran
+\texttt{known:false}. Antarmuka menampilkan status, jarak terdekat, dan
+ambang yang digunakan.
+
+
+\subsection{Docker dan Deployment, serta Laporan LaTeX}
+\textit{Penggunaan docker dengan backend pada http://localhost:8080/ dan frontend pada http://localhost:8081/}
+
+% ================== BAB 4 ========================
+\chapter{Eksperimen}
+
+\section{Pengujian Pengenalan Wajah}
+\figimg{recognition.png}{0.9}{Tangkapan layar hasil pengenalan wajah (citra kueri, subjek, citra pembanding, jarak).}
+
+\section{Pengujian Penanganan Masukan Tidak Valid}
+\figimg{galat.png}{0.9}{Tangkapan layar pesan galat (berkas bukan gambar, $k$ tidak valid, model belum siap).}
+
+\section{Pengujian Penambahan Citra dan Subjek Baru}
+\placeholder{0.9}{Tangkapan layar penambahan citra pada subjek yang ada.}
+\placeholder{0.9}{Tangkapan layar penambahan subjek baru, status pembaruan model, dan pengenalan dengan model baru.}
+
+\section{Perbandingan Akurasi dan Waktu Pengenalan terhadap Nilai $k$}
+
+Data training dan lingkungan eksekusi sama untuk semua nilai $k$. Akurasi
+diukur pada 100 citra validation dengan \texttt{GET /api/evaluate}.
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{cccc}
+    \hline
+    $k$ & Variansi dipertahankan (\%) & Akurasi validation (\%) & Waktu pengenalan (ms/kueri)\\
+    \hline
+    10  & \dots & \dots & \dots\\
+    50  & \dots & \dots & \dots\\
+    100 & \dots & \dots & \dots\\
+    \hline
+  \end{tabular}
+  \caption{Perbandingan $k$ (nilai diisi dari hasil eksperimen kelompok).}
+  \label{tab:k}
+\end{table}
+
+\placeholder{0.8}{Grafik akurasi validation dan waktu pengenalan terhadap $k$.}
+
+\section{Analisis Hasil dan Keterbatasan}
+\textit{[Isi analisis kesalahan pengenalan: pengaruh pencahayaan, ekspresi,
+dan sudut wajah; satu citra validation tersulit beserta analisisnya.]}
+
+\placeholder{0.9}{Citra validation yang paling sulit dikenali beserta hasil pencocokannya.}
+
+Keterbatasan yang diketahui: tidak ada deteksi wajah otomatis, hanya
+PNG/JPEG, SVD via matriks Gram kehilangan presisi untuk nilai singular sangat
+kecil, citra diubah ukuran tanpa mempertahankan rasio aspek, dan pembangunan
+ulang model (sekitar 12 detik untuk 550 citra) memblokir permintaan
+penambahan hingga selesai. Pengujian otomatis (\texttt{test/unit} dan
+\texttt{test/integration}) mencakup perkalian matriks, rekonstruksi dan
+ortogonalitas SVD, kasus nol/rank-deficient, validasi $k$, pembangunan dan
+pengenalan, persistensi model, serta pembaruan dengan \textit{rollback}.
+
+\section{Pengujian Fitur Bonus}
+
+\subsection{Galeri Eigenfaces}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.48\textwidth]{images/eigenfaces.png}\hfill
+  \includegraphics[width=0.48\textwidth]{images/eigenfaces2.png}
+  \caption{Galeri eigenfaces sebelum (kiri) dan sesudah (kanan) penambahan citra.}
+\end{figure}
+
+\subsection{Threshold Unknown Face}
+Ambang dipilih dari distribusi jarak terdekat citra validation (dikenal)
+dan citra identitas lain yang disiapkan kelompok (tidak dikenal).
+\begin{table}[H]
+  \centering
+  \begin{tabular}{cccc}
+    \hline
+    Ambang $\tau$ & Dikenal diterima (\%) & Tidak dikenal ditolak (\%) & Catatan\\
+    \hline
+    \dots & \dots & \dots & \dots\\
+    \hline
+  \end{tabular}
+  \caption{Pemilihan ambang (diisi dari hasil eksperimen).}
+\end{table}
+\placeholder{0.9}{Tangkapan layar hasil pengenalan wajah tidak dikenal.}
+
+\section{Ringkasan Hasil untuk Pertanyaan Analisis}
+\begin{enumerate}
+  \item \textit{Mean-centering}: tanpa pemusatan, komponen pertama didominasi
+        rata-rata citra sehingga bukan lagi menangkap variasi antarwajah.
+  \item Eigenface adalah pola variasi terhadap mean face; nilai singular
+        menunjukkan besar variansi pada arah tersebut.
+  \item Pengaruh $k$: lihat Tabel~\ref{tab:k}; penambahan komponen tidak selalu
+        meningkatkan akurasi.
+  \item Pengujian pada citra training tidak mengukur generalisasi, dan
+        memasukkan validation ke model membuat evaluasi terlalu optimistis.
+  \item Variasi pencahayaan, ekspresi, dan sudut menggeser proyeksi wajah
+        subjek yang sama.
+  \item Setelah penambahan data, mean dan basis berubah sehingga proyeksi lama
+        tidak sebanding dengan proyeksi kueri baru dan jarak menjadi tidak bermakna.
+\end{enumerate}
+
+% ================== BAB 5 ========================
+\chapter{Penutup}
+
+\section{Kesimpulan}
+Aplikasi pengenalan wajah berbasis Eigenfaces telah dibangun dengan
+implementasi mandiri eigen-solver Jacobi, SVD, PCA, proyeksi, dan pencocokan
+jarak Euclidean, lengkap dengan pembaruan model dinamis tanpa memulai ulang
+server, galeri eigenfaces, dan ambang wajah tidak dikenal.
+
+\section{Saran}
+Pengembangan lanjutan: pembaruan model inkremental agar tidak membangun ulang
+seluruh model, deteksi wajah otomatis, penyimpanan rasio aspek, serta
+\textit{containerization} dan \textit{deployment}. Saran kepada asisten:
+\textit{[isi]}.
+
+\section{Refleksi Pribadi Anggota}
+\textit{[Isi refleksi masing-masing anggota.]}
+
+% ================== DAFTAR PUSTAKA ===============
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Daftar Pustaka}
+
+\bibitem{turk91} M. Turk and A. Pentland, ``Eigenfaces for recognition,''
+\textit{J. Cogn. Neurosci.}, vol. 3, no. 1, pp. 71--86, 1991,
+doi: 10.1162/jocn.1991.3.1.71.
+
+\bibitem{turk91b} M. A. Turk and A. P. Pentland, ``Face recognition using
+eigenfaces,'' in \textit{Proc. IEEE CVPR}, Maui, HI, USA, 1991, pp. 586--591,
+doi: 10.1109/CVPR.1991.139758.
+
+\bibitem{shlens} J. Shlens, ``A tutorial on principal component analysis,''
+arXiv:1404.1100, Apr. 2014.
+
+\bibitem{jolliffe} I. T. Jolliffe and J. Cadima, ``Principal component
+analysis: a review and recent developments,'' \textit{Phil. Trans. R. Soc. A},
+vol. 374, no. 2065, art. 20150202, Apr. 2016, doi: 10.1098/rsta.2015.0202.
+
+\bibitem{bindel} D. Bindel, ``Solvers for SEP and SVD,'' CS 6210: Matrix
+Computations, Cornell Univ., Nov. 2025. [Online]. Available:
+\url{https://www.cs.cornell.edu/courses/cs6210/2025fa/lec/2025-11-05.html}
+
+\bibitem{gatech} A. V. Nefian, ``Georgia Tech face database.'' [Online].
+Available: \url{https://www.anefian.com/research/face_reco.htm}
+
+\bibitem{spek} Laboratorium IRK, ``Spesifikasi Tugas Besar 2 IF2123 Aljabar
+Linier dan Geometri: EigenTsar,'' ITB, v1.0, 2026.
+
+\end{thebibliography}
+
+% ================== LAMPIRAN =====================
+\appendix
+\chapter{Lampiran}
+
+\begin{itemize}
+  \item Repositori GitHub: \textit{[https://github.com/SpicyCoinCracker/IF3170_G47_Kel47]}
+  \item Video: \textit{[https://youtu.be/DMjMkjUwrd0]}
+\end{itemize}
+
+\placeholder{0.9}{Form Penggunaan Generative AI.}
+
+\end{document}

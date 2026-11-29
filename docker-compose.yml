@@ -1,0 +1,14 @@
+services:
+  backend:
+    build: ./src/backend
+    volumes:
+      - ./data:/data        # train/ dan validation/ (ditulis saat tambah citra)
+      - ./models:/models    # model.gob
+    restart: unless-stopped
+  frontend:
+    build: ./src/frontend
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
