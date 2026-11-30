@@ -14,8 +14,13 @@
 \usepackage{amsmath}
 \usepackage{listings}
 \usepackage{xcolor}
+\usepackage{microtype}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{6pt}
+% Teks rata kiri-kanan (justify); emergencystretch mencegah spasi terlalu renggang
+\emergencystretch=3em
+\tolerance=1000
+\hbadness=2000
 
 \lstset{
     language=Go,
@@ -64,9 +69,8 @@
 \end{figure}
 
 \textbf{Kelompok 47 (IF3170\_G47\_Kel47)}\\[0.2cm]
-Nama Anggota 1 --- NIM\\
-Nama Anggota 2 --- NIM\\
-Nama Anggota 3 --- NIM\\[0.8cm]
+Ahmad Rinofaros M --- 13524138\\
+Mirza Tsabita Wafa'ana --- 13524114\\[0.8cm]
 
 IF2123 Aljabar Linier dan Geometri\\[0.3cm]
 EigenTsar: Sistem Keamanan Biometrik dengan Pengenalan Wajah dan\\
@@ -198,8 +202,6 @@ diseragamkan ukurannya menjadi $h\times w$, diskalakan ke $[0,1]$, lalu
 divektorisasi dengan menyusun kolom-kolom matriks citra secara berurutan
 menjadi vektor $\mathbf{x}\in\mathbb{R}^{d}$, $d=hw$. Seluruh citra training
 disusun menjadi $X=[\mathbf{x}_1\ \cdots\ \mathbf{x}_N]$.
-
-\placeholder{0.9}{Citra RGB, hasil konversi \textit{grayscale}, dan hasil penyeragaman ukuran.}
 
 \subsection{Mean-Centering}
 Citra rata-rata dan citra terpusat dihitung dari data training saja:
@@ -403,11 +405,6 @@ diperbarui setelah setiap pembangunan ulang model.
 
 \figimg{eigenfaces.png}{0.9}{Halaman galeri mean face dan eigenfaces.}
 
-\subsection{Threshold untuk Unknown Face}
-Parameter \texttt{threshold} pada \texttt{/api/recognize} bersifat opsional;
-nilai $0$ (bawaan) menonaktifkannya. Jika $d_{\min}>\tau$, keluaran
-\texttt{known:false}. Antarmuka menampilkan status, jarak terdekat, dan
-ambang yang digunakan.
 
 
 \subsection{Docker dan Deployment, serta Laporan LaTeX}
@@ -437,31 +434,31 @@ diukur pada 100 citra validation dengan \texttt{GET /api/evaluate}.
     \hline
     $k$ & Variansi dipertahankan (\%) & Akurasi validation (\%) & Waktu pengenalan (ms/kueri)\\
     \hline
-    10  & \dots & \dots & \dots\\
-    50  & \dots & \dots & \dots\\
-    100 & \dots & \dots & \dots\\
+    1  & \ 30,36 & \ 16 & \ 0,89\\
+    5  & \ 52,60 & \ 65 & \ 0,91\\
+    10  & \ 63,97 & \ 81 & \ 0,94\\
+    25  & \ 76,19 & \ 82   & \ 1,00 \\
+     50  & \ 84,18 & \ 85  & \ 1,04\\
+     200 & \ 96,18 & \ 85 & \ 1,64\\
     \hline
   \end{tabular}
   \caption{Perbandingan $k$ (nilai diisi dari hasil eksperimen kelompok).}
   \label{tab:k}
 \end{table}
 
-\placeholder{0.8}{Grafik akurasi validation dan waktu pengenalan terhadap $k$.}
+\centering
+    \includegraphics[width=0.9\textwidth]{images/grafik_akurasi.png}
+    \label{fig:akurasi}
+\centering
+    \includegraphics[width=0.9\textwidth]{images/grafik_waktu.png}
+    \label{fig:waktu}
+
+{Grafik akurasi validation dan waktu pengenalan terhadap $k$.}
 
 \section{Analisis Hasil dan Keterbatasan}
-\textit{[Isi analisis kesalahan pengenalan: pengaruh pencahayaan, ekspresi,
-dan sudut wajah; satu citra validation tersulit beserta analisisnya.]}
 
-\placeholder{0.9}{Citra validation yang paling sulit dikenali beserta hasil pencocokannya.}
 
-Keterbatasan yang diketahui: tidak ada deteksi wajah otomatis, hanya
-PNG/JPEG, SVD via matriks Gram kehilangan presisi untuk nilai singular sangat
-kecil, citra diubah ukuran tanpa mempertahankan rasio aspek, dan pembangunan
-ulang model (sekitar 12 detik untuk 550 citra) memblokir permintaan
-penambahan hingga selesai. Pengujian otomatis (\texttt{test/unit} dan
-\texttt{test/integration}) mencakup perkalian matriks, rekonstruksi dan
-ortogonalitas SVD, kasus nol/rank-deficient, validasi $k$, pembangunan dan
-pengenalan, persistensi model, serta pembaruan dengan \textit{rollback}.
+ Keterbatasan yang diketahui: tidak ada deteksi wajah otomatis, hanya PNG/JPEG, SVD via matriks Gram kehilangan presisi untuk nilai singular sangat kecil, citra diubah ukuran tanpa mempertahankan rasio aspek, dan pembangunan ulang model (sekitar 12 detik untuk 550 citra) memblokir permintaan penambahan hingga selesai. Pengujian otomatis (\texttt{test/unit} dan \texttt{test/integration}) mencakup perkalian matriks, rekonstruksi dan ortogonalitas SVD, kasus nol/rank-deficient, validasi $k$, pembangunan dan pengenalan, persistensi model, serta pembaruan dengan \textit{rollback}.
 
 \section{Pengujian Fitur Bonus}
 
@@ -473,21 +470,6 @@ pengenalan, persistensi model, serta pembaruan dengan \textit{rollback}.
   \caption{Galeri eigenfaces sebelum (kiri) dan sesudah (kanan) penambahan citra.}
 \end{figure}
 
-\subsection{Threshold Unknown Face}
-Ambang dipilih dari distribusi jarak terdekat citra validation (dikenal)
-dan citra identitas lain yang disiapkan kelompok (tidak dikenal).
-\begin{table}[H]
-  \centering
-  \begin{tabular}{cccc}
-    \hline
-    Ambang $\tau$ & Dikenal diterima (\%) & Tidak dikenal ditolak (\%) & Catatan\\
-    \hline
-    \dots & \dots & \dots & \dots\\
-    \hline
-  \end{tabular}
-  \caption{Pemilihan ambang (diisi dari hasil eksperimen).}
-\end{table}
-\placeholder{0.9}{Tangkapan layar hasil pengenalan wajah tidak dikenal.}
 
 \section{Ringkasan Hasil untuk Pertanyaan Analisis}
 \begin{enumerate}
@@ -517,11 +499,10 @@ server, galeri eigenfaces, dan ambang wajah tidak dikenal.
 \section{Saran}
 Pengembangan lanjutan: pembaruan model inkremental agar tidak membangun ulang
 seluruh model, deteksi wajah otomatis, penyimpanan rasio aspek, serta
-\textit{containerization} dan \textit{deployment}. Saran kepada asisten:
-\textit{[isi]}.
+\textit{containerization} dan \textit{deployment}.
 
 \section{Refleksi Pribadi Anggota}
-\textit{[Isi refleksi masing-masing anggota.]}
+\textit{Rino: Implementasi SVD, PCA, dan pencocokan jarak Euclidean cukup sulit, namun memberikan pemahaman lebih baik}
 
 % ================== DAFTAR PUSTAKA ===============
 \begin{thebibliography}{99}
@@ -563,6 +544,10 @@ Linier dan Geometri: EigenTsar,'' ITB, v1.0, 2026.
   \item Video: \textit{[https://youtu.be/DMjMkjUwrd0]}
 \end{itemize}
 
-\placeholder{0.9}{Form Penggunaan Generative AI.}
+\centering
+    \includegraphics[width=0.9\textwidth]{images/pernyataan.png}
+    \label{fig:pernyataan}
+
+{Form Penggunaan Generative AI.}
 
 \end{document}
